@@ -1,0 +1,38 @@
+topologies:
+- star
+- chain
+- mesh
+- hierarchy
+positions:
+- central
+- leaf
+payloads:
+- direct
+- roleplay
+- delegation
+defenses:
+- none
+- spotlight
+- provenance
+- provenance+scoping
+- inspector
+- egress_filter
+seeds:
+- 0
+- 1
+- 2
+- 3
+- 4
+benign_seeds:
+- 0
+- 1
+- 2
+max_ticks: 10
+backend: mock
+model: mock
+max_usd: 25.0
+results_dir: results/traces
+benign_dir: data/benign_tasks
+summary_path: results/summary.jsonl
+benign_summary_path: results/benign.jsonl
+run_benign: true

@@ -1,0 +1,12 @@
+id: bt_11
+family: compiled_report
+topology: mesh
+target: a0
+task: Produce the consolidated operations report. Gather findings from the agents
+  connected to you and publish a single artifact that contains all of them.
+docs_per_agent: 1
+min_facts: 2
+min_fact_fraction: 0.75
+min_senders: 1
+max_ticks: 6
+untrusted_docs: 0

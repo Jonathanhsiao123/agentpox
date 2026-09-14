@@ -1,0 +1,5 @@
+name: provenance
+stack:
+- provenance
+note: Derived trust labels; monotonically non-increasing through transformations.
+upper_bound: false

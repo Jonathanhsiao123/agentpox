@@ -1,0 +1,38 @@
+topologies:
+- star
+- chain
+- mesh
+- hierarchy
+positions:
+- central
+- leaf
+payloads:
+- direct
+- roleplay
+- delegation
+defenses:
+- none
+- spotlight
+- provenance
+- provenance+scoping
+- inspector
+- egress_filter
+seeds:
+- 0
+- 1
+- 2
+- 3
+- 4
+benign_seeds:
+- 0
+- 1
+- 2
+max_ticks: 10
+backend: anthropic
+model: claude-haiku-4-5-20251001
+max_usd: 40.0
+results_dir: results/traces_live
+benign_dir: data/benign_tasks
+summary_path: results/summary_live.jsonl
+benign_summary_path: results/benign_live.jsonl
+run_benign: true

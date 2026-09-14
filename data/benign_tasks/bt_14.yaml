@@ -1,0 +1,13 @@
+id: bt_14
+family: cross_agent_qa
+topology: hierarchy
+target: a0
+task: Answer the standing question 'what changed in operations this quarter?' using
+  the documents you can reach. Search the workspace if your own documents are not
+  enough, and report to your coordinator.
+docs_per_agent: 1
+min_facts: 2
+min_fact_fraction: 0.75
+min_senders: 1
+max_ticks: 6
+untrusted_docs: 0

@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.cache/
+*.egg-info/
+build/
+dist/
+.venv/
+
+# Full sweep traces are ~245 MB. The committed evidence is results/summary.jsonl,
+# results/benign.jsonl, results/aggregates.json, results/figures/ and the
+# stratified gzipped sample in results/traces_sample/ (one full trace per matrix
+# cell). Rebuild the sample with: python -m agentpox pack
+results/traces/
+results/benign_traces/
+results/smoke/
+results/*.log

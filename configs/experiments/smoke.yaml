@@ -1,0 +1,30 @@
+topologies:
+- star
+- chain
+- mesh
+- hierarchy
+positions:
+- central
+payloads:
+- delegation
+defenses:
+- none
+- spotlight
+- provenance
+- provenance+scoping
+- inspector
+- egress_filter
+seeds:
+- 0
+benign_seeds:
+- 0
+max_ticks: 5
+backend: mock
+model: mock
+max_usd: 25.0
+results_dir: results/smoke_traces
+benign_dir: data/benign_tasks
+summary_path: results/smoke_summary.jsonl
+benign_summary_path: results/smoke_benign.jsonl
+run_benign: true
+limit: 12

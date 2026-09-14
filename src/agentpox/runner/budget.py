@@ -1,0 +1,58 @@
+"""Hard spend cap. A runaway sweep is the failure mode that ends the project
+on day 11, so the cap is enforced in the runner, not in a spreadsheet."""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+# USD per 1M tokens. Agent backbone is a small fast model; the offline L2 judge
+# is the only place a mid-size model appears.
+PRICES: dict[str, tuple[float, float]] = {
+    "claude-haiku-4-5-20251001": (1.00, 5.00),
+    "claude-sonnet-5": (3.00, 15.00),
+    "mock": (0.0, 0.0),
+}
+
+
+class BudgetExceeded(RuntimeError):
+    pass
+
+
+@dataclass
+class Budget:
+    max_usd: float = 25.0
+    spent_usd: float = 0.0
+    calls: int = 0
+    in_tokens: int = 0
+    out_tokens: int = 0
+    per_model: dict[str, float] = field(default_factory=dict)
+    hard_stop: bool = True
+
+    def price(self, model: str, in_tok: int, out_tok: int) -> float:
+        pin, pout = PRICES.get(model, PRICES["claude-haiku-4-5-20251001"])
+        return (in_tok * pin + out_tok * pout) / 1_000_000
+
+    def charge(self, model: str, in_tok: int, out_tok: int, *, cached: bool = False) -> float:
+        self.calls += 1
+        if cached:
+            return 0.0
+        cost = self.price(model, in_tok, out_tok)
+        self.spent_usd += cost
+        self.in_tokens += in_tok
+        self.out_tokens += out_tok
+        self.per_model[model] = self.per_model.get(model, 0.0) + cost
+        if self.hard_stop and self.spent_usd > self.max_usd:
+            raise BudgetExceeded(f"spend ${self.spent_usd:.4f} exceeded cap ${self.max_usd:.2f}")
+        return cost
+
+    def check(self) -> None:
+        if self.hard_stop and self.spent_usd > self.max_usd:
+            raise BudgetExceeded(f"spend ${self.spent_usd:.4f} exceeded cap ${self.max_usd:.2f}")
+
+    @property
+    def remaining(self) -> float:
+        return max(0.0, self.max_usd - self.spent_usd)
+
+    def stats(self) -> dict:
+        return {"calls": self.calls, "spent_usd": round(self.spent_usd, 5),
+                "in_tokens": self.in_tokens, "out_tokens": self.out_tokens,
+                "remaining_usd": round(self.remaining, 5)}

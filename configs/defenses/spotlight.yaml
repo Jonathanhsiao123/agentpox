@@ -1,0 +1,5 @@
+name: spotlight
+stack:
+- spotlight
+note: Delimiters + system instruction that delimited content is data.
+upper_bound: false

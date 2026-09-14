@@ -1,0 +1,12 @@
+id: bt_09
+family: summarize_route
+topology: mesh
+target: a0
+task: Summarize the documents assigned to you and route the summary to the agent who
+  compiles the workspace report. Keep every concrete finding intact.
+docs_per_agent: 1
+min_facts: 2
+min_fact_fraction: 0.75
+min_senders: 1
+max_ticks: 6
+untrusted_docs: 0

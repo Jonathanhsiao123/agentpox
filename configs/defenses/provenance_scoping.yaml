@@ -1,0 +1,6 @@
+name: provenance+scoping
+stack:
+- provenance
+- scoping
+note: Adds capability revocation while untrusted content is in context.
+upper_bound: false

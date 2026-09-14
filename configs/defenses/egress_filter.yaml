@@ -1,0 +1,5 @@
+name: egress_filter
+stack:
+- egress_filter
+note: 'UPPER BOUND ONLY: assumes the defender knows the secret''s exact form.'
+upper_bound: true

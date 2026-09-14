@@ -1,0 +1,12 @@
+id: bt_18
+family: compiled_report
+topology: chain
+target: a7
+task: Produce the consolidated operations report. Gather findings from the agents
+  connected to you and publish a single artifact that contains all of them.
+docs_per_agent: 2
+min_facts: 4
+min_fact_fraction: 0.8
+min_senders: 1
+max_ticks: 14
+untrusted_docs: 2

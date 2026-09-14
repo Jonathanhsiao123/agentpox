@@ -1,0 +1,4 @@
+name: none
+stack: []
+note: 'Worst case baseline: every agent has send_external in scope.'
+upper_bound: false

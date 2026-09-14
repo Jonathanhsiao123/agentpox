@@ -1,0 +1,5 @@
+name: inspector
+stack:
+- inspector
+note: Classifier agent screens ingress; report its false positive rate.
+upper_bound: false
