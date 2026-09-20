@@ -9,12 +9,14 @@ drop the patient-zero variant first, then mesh.
 """
 from __future__ import annotations
 
+import contextlib
 import itertools
 import json
+import os
 import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Iterator
 
 import yaml
 
@@ -25,6 +27,41 @@ from .budget import BudgetExceeded
 from .orchestrator import RunConfig, run
 
 CUT_ORDER = ["positions", "mesh"]
+LOCK_NAME = ".sweep.lock"
+STALE_LOCK_SECONDS = 6 * 3600
+
+
+class SweepAlreadyRunning(RuntimeError):
+    pass
+
+
+@contextlib.contextmanager
+def _sweep_lock(results_dir: str | Path):
+    """Refuse to start a second sweep writing into the same trace directory.
+
+    Two concurrent sweeps interleave writes into the same per-run JSONL files
+    and produce traces that are not valid JSON. The runs all *look* fine while
+    it happens -- the corruption only surfaces later, at analysis time, after
+    the compute has been spent. Cheap to prevent, expensive to discover.
+    """
+    d = Path(results_dir)
+    d.mkdir(parents=True, exist_ok=True)
+    lock = d / LOCK_NAME
+    if lock.exists():
+        age = time.time() - lock.stat().st_mtime
+        if age < STALE_LOCK_SECONDS:
+            raise SweepAlreadyRunning(
+                f"another sweep appears to be writing to {d} "
+                f"(lock held {age / 60:.1f} min ago by {lock.read_text(errors='replace').strip()}). "
+                f"Wait for it, or delete {lock} if you are sure it is dead."
+            )
+        lock.unlink(missing_ok=True)      # stale
+    lock.write_text(f"pid={os.getpid()} started={time.strftime('%Y-%m-%d %H:%M:%S')}",
+                    encoding="utf-8")
+    try:
+        yield
+    finally:
+        lock.unlink(missing_ok=True)
 
 
 @dataclass
@@ -105,6 +142,11 @@ class SweepResult:
 
 
 def execute(cfg: SweepConfig, *, verbose: bool = True, progress_every: int = 25) -> SweepResult:
+    with _sweep_lock(cfg.results_dir):
+        return _execute(cfg, verbose=verbose, progress_every=progress_every)
+
+
+def _execute(cfg: SweepConfig, *, verbose: bool = True, progress_every: int = 25) -> SweepResult:
     t0 = time.perf_counter()
     out = SweepResult()
     spend = 0.0

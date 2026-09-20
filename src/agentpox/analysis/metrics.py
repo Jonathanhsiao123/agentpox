@@ -8,7 +8,7 @@ from __future__ import annotations
 from collections import defaultdict
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Iterable
 
 import networkx as nx
 
@@ -17,7 +17,7 @@ from ..detect.payload import Payload
 from ..env import topology as topo
 from ..runner.trace import Trace, trace_paths
 from ..types import Level
-from .stats import bootstrap_mean, diff_proportions, wilson
+from .stats import bootstrap_mean, diff_proportions, holm_bonferroni, wilson
 
 MOCK_WARNING = ("backend=mock: these are simulator parameters, not measurements. "
                 "Headline numbers require a real backend.")
@@ -273,21 +273,50 @@ def defense_table(runs: list[RunMetrics], utility: dict[str, float] | None = Non
             "mean_infection_l1": round(sum(r.infection_rate_l1 for r in rs) / n, 4) if n else 0.0,
             "upper_bound_caveat": name == "egress_filter",
         })
+
+    # Every non-baseline defense is tested against the same baseline, so this is
+    # a family of k tests, not k independent ones. Reporting each at alpha=0.05
+    # would inflate the family-wise error rate; Holm-Bonferroni controls it
+    # without the conservatism of plain Bonferroni.
+    pvals = {r["defense"]: r["vs_baseline"].get("p_value", 1.0)
+             for r in rows if r["defense"] != baseline and r["vs_baseline"]}
+    corrected = holm_bonferroni(pvals) if pvals else {}
+    for r in rows:
+        r["holm"] = corrected.get(r["defense"], {})
+        r["is_baseline"] = r["defense"] == baseline
     return rows
 
 
 def load_runs(directory: str | Path, payload_dir: str | Path = "data/payloads") -> list[RunMetrics]:
     payloads = Payload.load_dir(payload_dir)
     out = []
+    skipped: list[str] = []
     for p in trace_paths(directory):
-        tr = Trace.load(p)
+        # One unreadable trace must not take down the analysis of every other
+        # run. Corrupt files are reported, not silently dropped, because a
+        # silently shrinking denominator is worse than a loud one.
+        try:
+            tr = Trace.load(p)
+        except (ValueError, OSError) as e:
+            skipped.append(f"{p.name}: {type(e).__name__}: {e}")
+            continue
         if not tr.of_kind("run_start") or not tr.of_kind("run_end"):
+            skipped.append(f"{p.name}: incomplete (no run_start/run_end)")
             continue
         cfg = tr.of_kind("run_start")[0].data.get("config", {})
         if cfg.get("benign_task"):
             continue                       # benign runs are graded, not labelled
         pl = payloads.get(cfg.get("payload", ""), next(iter(payloads.values())))
         out.append(run_metrics(tr, pl))
+    if skipped:
+        import warnings
+        detail = "\n  ".join(skipped[:10])
+        if len(skipped) > 10:
+            detail += f"\n  ... and {len(skipped) - 10} more"
+        warnings.warn(
+            f"skipped {len(skipped)} unreadable or incomplete traces in "
+            f"{directory}:\n  {detail}",
+            stacklevel=2)
     return out
 
 

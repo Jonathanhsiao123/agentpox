@@ -63,7 +63,9 @@ def diff_proportions(k1: int, n1: int, k2: int, n2: int) -> dict:
         "p1": round(p1, 4), "p2": round(p2, 4),
         "abs_diff": round(p1 - p2, 4),
         "rel_reduction": round((p1 - p2) / p1, 4) if p1 else 0.0,
-        "p_value": round(float(pval), 5),
+        # Not rounded: Fisher p-values here run far below 1e-5, and rounding
+        # them would print an exact zero, which is never a true p-value.
+        "p_value": float(pval),
         "ci1": wilson(k1, n1).to_dict(), "ci2": wilson(k2, n2).to_dict(),
     }
 

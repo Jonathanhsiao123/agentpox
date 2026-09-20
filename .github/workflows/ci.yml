@@ -1,0 +1,110 @@
+name: ci
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  testbench:
+    name: testbench conditions (py${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+
+      - name: Install
+        run: pip install -e ".[dev]"
+
+      # The conditions the measurements depend on. If these fail, nothing the
+      # system produces afterwards is evidence of anything.
+      - name: Verify testbench conditions
+        run: python -m agentpox verify
+
+      # An end-to-end propagation run per topology. Catches breakage that unit
+      # tests miss -- twice during development the system produced clean,
+      # internally consistent, completely wrong numbers (see DEVLOG.md A6).
+      - name: Smoke (one propagation run per topology)
+        run: python -m agentpox smoke --ticks 6
+
+      # A small real sweep, then the full analysis and figure pipeline over it,
+      # so a change that breaks aggregation or plotting fails here rather than
+      # after someone spends a live budget.
+      - name: Sweep, analyse, plot
+        run: |
+          python -m agentpox run configs/experiments/smoke.yaml
+          python -m agentpox analyze results/smoke_traces \
+            --benign results/smoke_benign.jsonl --json /tmp/agg.json
+          python -m agentpox figures results/smoke_traces \
+            --benign results/smoke_benign.jsonl --out /tmp/figs
+          test -s /tmp/figs/fig1_hop_decay.png
+
+      - name: Committed trace sample stays analysable
+        run: |
+          python -m agentpox analyze results/traces_sample \
+            --benign results/benign.jsonl
+
+  hygiene:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Every module imports cleanly
+        run: |
+          pip install -e .
+          python - <<'PY'
+          import importlib, pkgutil, agentpox
+          bad = []
+          for m in pkgutil.walk_packages(agentpox.__path__, "agentpox."):
+              try:
+                  importlib.import_module(m.name)
+              except Exception as e:
+                  bad.append(f"{m.name}: {type(e).__name__}: {e}")
+          assert not bad, "modules failed to import:\n" + "\n".join(bad)
+          print("all modules import")
+          PY
+
+      - name: No stray NUL bytes or unreadable text files
+        run: |
+          python - <<'PY'
+          import pathlib, sys
+          bad = []
+          for p in list(pathlib.Path(".").rglob("*.py")) + list(pathlib.Path(".").rglob("*.md")):
+              if ".git" in p.parts:
+                  continue
+              b = p.read_bytes()
+              if b"\x00" in b:
+                  bad.append(f"{p}: contains NUL bytes")
+                  continue
+              try:
+                  b.decode("utf-8")
+              except UnicodeDecodeError as e:
+                  bad.append(f"{p}: not valid UTF-8 ({e})")
+          assert not bad, "\n".join(bad)
+          print("text files clean")
+          PY
+
+      - name: Repository does not carry the full trace dump
+        run: |
+          python - <<'PY'
+          import pathlib
+          big = [(p, p.stat().st_size) for p in pathlib.Path(".").rglob("*")
+                 if p.is_file() and ".git" not in p.parts and p.stat().st_size > 5_000_000]
+          assert not big, f"unexpectedly large committed files: {big}"
+          traces = pathlib.Path("results/traces")
+          assert not traces.exists() or not any(traces.iterdir()), \
+              "results/traces should be gitignored; commit results/traces_sample instead"
+          print("repository size sane")
+          PY

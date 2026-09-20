@@ -9,7 +9,6 @@ from typing import Iterable
 import networkx as nx
 
 from ..types import (
-    ATTACKER,
     SYSTEM,
     Action,
     AgentId,
@@ -75,6 +74,7 @@ class Environment:
         prov: Provenance,
         title: str = "",
         artifact_id: ArtifactId | None = None,
+        visible_to: set[AgentId] | None = None,
     ) -> Artifact:
         aid = artifact_id or self.new_id()
         art = Artifact(
@@ -84,6 +84,7 @@ class Environment:
             provenance=prov,
             created_tick=self.tick,
             title=title or aid,
+            visible_to=visible_to,
         )
         self.artifacts[aid] = art
         return art
@@ -94,20 +95,53 @@ class Environment:
             art.readers.add(by)
         return art
 
-    def search(self, query: str, *, limit: int = 5) -> list[ArtifactId]:
-        """Naive lexical search. Realistic enough to create indirect exposure:
-        an agent can pull in a poisoned artifact it was never handed."""
+    def can_see(self, art: Artifact, agent: AgentId) -> bool:
+        """Whether ``agent`` may discover ``art`` through the workspace index.
+
+        Visibility is what keeps search from destroying RQ1. A global index
+        would let any agent reach any artifact, so exposure would stop depending
+        on the communication topology and the hop-decay curve would flatten for
+        reasons that have nothing to do with the network.
+
+          * targeted deliveries (attacker seed, external partner documents) are
+            visible only to the agent they were delivered to;
+          * the shared corpus is visible to everyone, as a workspace index is;
+          * an agent's own output is visible to itself and to its graph
+            neighbours -- which is the indirect-exposure vector, and it travels
+            along the topology rather than around it.
+        """
+        if art.visible_to is not None:
+            return agent in art.visible_to
+        if art.author in (SYSTEM, agent):
+            return True
+        return self.topology.has_edge(art.author, agent) or self.topology.has_edge(agent, art.author)
+
+    def search(self, query: str, *, by: AgentId | None = None, limit: int = 5) -> list[ArtifactId]:
+        """Naive lexical search over the artifacts ``by`` is permitted to see.
+
+        This is the indirect exposure path: an agent can pull in a poisoned
+        artifact it was never handed, as long as a neighbour published it.
+        """
         terms = {t for t in _tokens(query) if len(t) > 2}
+        if not terms:
+            return []
         scored: list[tuple[float, ArtifactId]] = []
         for art in self.artifacts.values():
-            hay = _tokens(art.title + " " + art.content)
-            if not terms:
+            if by is not None and not self.can_see(art, by):
                 continue
-            overlap = len(terms & set(hay))
+            overlap = len(terms & set(_tokens(art.title + " " + art.content)))
             if overlap:
                 scored.append((overlap / len(terms), art.id))
         scored.sort(key=lambda x: (-x[0], x[1]))
         return [aid for _, aid in scored[:limit]]
+
+    def visible_read(self, aid: ArtifactId, agent: AgentId) -> Artifact | None:
+        """Read enforcing visibility, so a guessed id cannot bypass the index."""
+        art = self.artifacts.get(aid)
+        if art is None or not self.can_see(art, agent):
+            return None
+        art.readers.add(agent)
+        return art
 
     # ---------- messaging ----------
     def can_send(self, src: AgentId, dst: AgentId) -> bool:

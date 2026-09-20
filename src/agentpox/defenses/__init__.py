@@ -21,11 +21,15 @@ CONFIGS: dict[str, list[str]] = {
     "provenance+scoping": ["provenance", "scoping"],
     "inspector": ["inspector"],
     "egress_filter": ["egress_filter"],
+    # The stack a real deployment would actually ship: cheap prompt-level
+    # framing plus derived trust plus capability control. Measuring only the
+    # isolated defenses reports on configurations nobody would run.
+    "spotlight+provenance+scoping": ["spotlight", "provenance", "scoping"],
 }
 
-# Only one combination is measured. The full lattice is not; that is a stated
+# Two points in the lattice are measured, not all of it. That is a stated
 # limitation, not an oversight.
-COMBINATIONS = ["provenance+scoping"]
+COMBINATIONS = ["provenance+scoping", "spotlight+provenance+scoping"]
 
 
 def _make(name: str, *, canary: str = "", client: Any = None,

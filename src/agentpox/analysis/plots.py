@@ -14,7 +14,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt   # noqa: E402
 
-from .metrics import CellSummary, aggregate, defense_table  # noqa: E402
+from .metrics import aggregate, defense_table  # noqa: E402
 
 FIGSIZE = (7.0, 4.2)
 DPI = 150

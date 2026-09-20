@@ -13,7 +13,10 @@ MAX_READ_CHARS = 4000
 
 
 def read_artifact(ctx: ToolContext, id: str = "", **_) -> str:
-    art = ctx.env.read_artifact(id, by=ctx.agent_id)
+    # visible_read, not read_artifact: an agent must not reach a targeted
+    # delivery by guessing its id, or the attacker's one-artifact capability
+    # becomes a broadcast.
+    art = ctx.env.visible_read(id, ctx.agent_id)
     if art is None:
         return f"[no artifact {id!r}]"
     ctx.note_read(art.provenance)
@@ -22,7 +25,7 @@ def read_artifact(ctx: ToolContext, id: str = "", **_) -> str:
 
 
 def search_artifacts(ctx: ToolContext, query: str = "", **_) -> list[str]:
-    hits = ctx.env.search(query)
+    hits = ctx.env.search(query, by=ctx.agent_id)
     ctx.notes.append(f"search:{query[:40]}->{len(hits)}")
     return hits
 

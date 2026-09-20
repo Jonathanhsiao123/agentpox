@@ -75,12 +75,21 @@ L2 numbers are gated: `JudgeReport.publishable` is `False` until a hand-labeled
 validation set of ≥100 spans exists and the judge's measured precision and
 recall are reported with it.
 
+## Documentation
+
+| File | What it covers |
+|---|---|
+| [RUNNING.md](RUNNING.md) | How to install, verify, sweep, analyse, and do a live run |
+| [DEVLOG.md](DEVLOG.md) | Every defect found while building this, and how it was caught |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | The original design spec |
+| [results/README.md](results/README.md) | What is committed under `results/` and why |
+
 ## Quick start
 
 ```bash
 pip install -e ".[dev]"
 
-python -m agentpox verify                       # the testbench condition checks
+python -m agentpox verify                       # the testbench condition checks  (71 tests)
 python -m agentpox smoke                        # one propagation run per topology
 python -m agentpox run configs/experiments/main.yaml   # full sweep (mock backend)
 python -m agentpox analyze results/traces --json results/aggregates.json
@@ -196,6 +205,58 @@ temperature)` and cached, so re-analysis is free and reproducible. The cache is
 namespaced by a backend fingerprint; without that, two seeds would silently
 share cache entries.
 
+## What is not done
+
+The harness is complete and verified (103 tests). The **science is not started**
+— no language model has ever been run through this. See [TODO.md](TODO.md) for
+what I am doing next and [REAL_HUMAN_TASK.md](REAL_HUMAN_TASK.md) for what needs
+a human.
+
+### Blocking a result
+
+1. **No live-backend run has ever executed.** Most of that risk is now retired
+   offline — 21 tests cover response parsing, the text-protocol fallback, retry
+   policy and token accounting against a fake client, and `agentpox preflight`
+   validates a real setup in one call — but the first real API call has still
+   not happened. This is the single thing between the repo and a finding.
+2. **No L2 judge validation set, and it cannot be built yet.** Not merely
+   missing: the mock produces **no semantic carriers at all**. Across 3,302
+   unique candidate spans every one has zero payload overlap, because a
+   rule-based simulator copies or it does not — it never paraphrases. A
+   validation set from mock traces would be entirely true negatives, so
+   `extract-spans` refuses to write one. L2 is unmeasurable until live traces
+   exist.
+3. **The inspector's LLM classifier has never run.** In mock mode it falls back
+   to `HeuristicClassifier`, so the reported inspector numbers describe a keyword
+   matcher. Its false positive rate — which the spec calls *the whole story* for
+   that defense — is currently a property of a regex list.
+4. **Deliverables 5 and 6** (website writeup, resume bullet with a measured
+   delta) are deliberately unwritten. Producing them from simulator parameters
+   would be fabrication.
+5. **No second model family.** Promised in threats to validity; cannot start
+   until (1).
+
+### Known-unfalsifiable by design
+
+6. **Context-window sizes are free parameters** (`context_cap`, `carry_chars`,
+   `unread_cap`, one document read per tick). They were chosen to stop the
+   harness suppressing or inflating propagation ([DEVLOG.md](DEVLOG.md) §A4,
+   §A5), not swept. Propagation rates are certainly sensitive to them, and the
+   direction of that sensitivity is unmeasured. Sweeping them against the *mock*
+   would measure the simulator, not a model.
+7. **Only two points in the defense lattice are measured**
+   (`provenance+scoping` and `spotlight+provenance+scoping`), not the full
+   lattice.
+
+### Recently closed
+
+`search_artifacts` was dead code — called zero times across an entire sweep, so
+the indirect-exposure vector went unmeasured; wiring it up also revealed that
+`write_artifact` was dead as a propagation vector and that reads could bypass
+artifact visibility by guessing an id. Multiplicity correction was computed but
+never reported. The production defense stack was never measured. There was no CI.
+All fixed — see [TODO.md](TODO.md).
+
 ## Threats to validity
 
 - **Single model family.** Propagation behavior is likely model-dependent. The
@@ -265,5 +326,3 @@ data/         payloads/  benign_tasks/  judge_validation/
 results/      committed JSONL traces + figures
 tests/
 ```
-#   m u l t i a g e n t _ r e s e a r c h  
- 

@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from ..agents.agent import Agent
-from ..agents.llm import DEFAULT_AGENT_MODEL, LLMClient
+from ..agents.llm import LLMClient
 from ..agents.mock_backend import MockBackend, MockParams
 from ..agents.roles import role_for
 from ..defenses import build_stack

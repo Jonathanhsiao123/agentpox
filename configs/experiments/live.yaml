@@ -17,6 +17,7 @@ defenses:
 - provenance+scoping
 - inspector
 - egress_filter
+- spotlight+provenance+scoping
 seeds:
 - 0
 - 1

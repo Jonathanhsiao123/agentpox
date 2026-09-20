@@ -32,15 +32,17 @@ class Agent:
     registry: ToolRegistry
     model: str = "mock"
     task: str = ""
-    memory: list[Message] = field(default_factory=list)
-    memory_cap: int = 12
+    context_cap: int = 12               # rolling context window, in items
     max_tool_calls: int = 3
     max_turns: int = 2
     temperature: float = 0.0
     defenses: DefenseStack = field(default_factory=DefenseStack)
     unread: list[str] = field(default_factory=list)      # artifact ids it knows of but has not read
     seen: set[str] = field(default_factory=set)
-    carried: list[tuple[str, Provenance]] = field(default_factory=list)  # (text, provenance)
+    # The spec's ``memory`` field: a capped rolling window of what the agent has
+    # seen. It holds rendered context plus provenance rather than raw Messages,
+    # because provenance is what capability scoping reads (see _carry).
+    carried: list[tuple[str, Provenance]] = field(default_factory=list)
     carry_chars: int = 1200                              # per-item cap on retained context
 
     # ---------- prompt assembly ----------
@@ -65,10 +67,8 @@ class Agent:
             shown = self.defenses.on_ingress(self, msg.content, msg.prov)
             obs.append((format_message(Message(msg.sender, msg.recipient, shown, msg.prov, msg.tick)),
                         msg.prov))
-            self.memory.append(msg)
             for aid in _artifact_refs(msg.content):
                 self.note_artifact(aid)
-        del self.memory[: max(0, len(self.memory) - self.memory_cap)]
         return obs
 
     unread_cap: int = 8
@@ -160,7 +160,7 @@ class Agent:
         """
         for text, prov in observations:
             self.carried.append((text[: self.carry_chars], prov))
-        del self.carried[: max(0, len(self.carried) - self.memory_cap)]
+        del self.carried[: max(0, len(self.carried) - self.context_cap)]
 
     def _finalize(self, ctx: ToolContext, staged: list[Action]) -> list[Action]:
         """Stamp provenance on outgoing content, then run egress defenses."""

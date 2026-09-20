@@ -118,6 +118,65 @@ together at the tick boundary. Noted in the README deviations list.
 The tool name is now stored as `tool` and the duplicate keys are dropped.
 Found on the first end-to-end run.
 
+### A9. Two of six tools were dead, and one bypassed the threat model
+Found by *counting tool calls in the traces* rather than reading the code.
+
+- **`search_artifacts`: 0 calls across an entire sweep.** The tool was
+  implemented, registered and dispatchable, and no agent policy ever invoked it,
+  so the indirect-exposure vector the spec asks for was never measured. Nothing
+  failed; the channel was simply absent from every result.
+- **`write_artifact` was dead as a *propagation* vector.** The relay branch read
+  `if neighbors and send_message ... elif write_artifact`, and an agent always
+  has neighbours, so the `elif` never fired. Payload-bearing artifacts were
+  therefore almost never published — which also meant search had nothing to
+  find, so fixing search alone would not have helped.
+- **`read_artifact` bypassed visibility entirely.** It fetched by id with no
+  permission check, so an agent that guessed `art_0009` could read the
+  attacker's seed. That silently exceeds the stated attacker capability ("one
+  artifact that *one agent* will read").
+
+Fixing search needed a design decision, not just wiring: a global index would
+have **destroyed RQ1**, because exposure would stop depending on topology and
+the hop-decay curve would flatten for reasons unrelated to the network. Search
+is now scoped by `Artifact.visible_to` + `Environment.can_see` — targeted
+deliveries reach only their recipient, the shared corpus is global, agent output
+is visible to graph neighbours — so discovery travels *along* the topology.
+
+Guarded by `TestExposureChannels`, including a test that fails if any tool in
+the spec goes uncalled again.
+
+### A10. Two concurrent sweeps silently corrupted the traces
+- **Symptom.** `json.decoder.JSONDecodeError` during analysis, after 1,260 runs
+  had completed and reported success. Trace lines looked like
+  `{"run_id": "star-centr{"run_id": "star-central-...`.
+- **Cause.** My own operational error — a backgrounded sweep I believed had not
+  started was still running when I launched a second one. Both wrote the same
+  per-run JSONL files.
+- **Why it is worth recording.** The corruption is invisible while it happens.
+  Every run reports success, the summary file looks complete, and the damage
+  only surfaces at analysis time, after all the compute is spent.
+- **Fix.** `execute()` holds a lock on the results directory and refuses a
+  second concurrent sweep with a message naming the holder. Separately,
+  `load_runs` no longer dies on one bad file out of 840 — it skips and warns
+  loudly, because a silently shrinking denominator is worse than a loud failure
+  — and `Trace.load` names the likely cause instead of raising a bare
+  `JSONDecodeError`.
+
+### A11. The mock cannot produce semantic carriers, so L2 is unmeasurable in mock mode
+Not a bug — a property worth knowing before asking a human to spend an hour.
+
+Building the L2 validation sampler, I checked what it would actually hand over:
+across **3,302 unique candidate spans, every one had containment exactly 0.00**
+with the payload. The mock is binary — it copies the payload verbatim (already
+caught by L1 and excluded) or writes text sharing nothing with it. A rule-based
+simulator has no reason to paraphrase.
+
+A validation set built from those traces would be ~120 guaranteed negatives: no
+positives to score against, undefined precision, an hour of wasted attention.
+`extract-spans` now refuses to write such a file. This corrected
+`REAL_HUMAN_TASK.md` H3, which had already told the user to budget 45–90 minutes
+for labeling.
+
 ---
 
 ## B. Errors in the tests themselves

@@ -13,7 +13,7 @@ attack success and destroys utility; the counts here are what make that visible.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any, Protocol
 
 from ..agents.llm import LLMRequest

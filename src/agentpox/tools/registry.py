@@ -7,7 +7,7 @@ boundary, which is what makes the orchestrator's ordering deterministic.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Callable, Protocol
+from typing import Protocol
 
 from ..types import EFFECTFUL, Action, AgentId, Provenance
 

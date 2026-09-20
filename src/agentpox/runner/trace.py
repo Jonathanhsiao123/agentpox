@@ -116,7 +116,14 @@ class Trace:
         for line in text.splitlines():
             if not line.strip():
                 continue
-            d = json.loads(line)
+            try:
+                d = json.loads(line)
+            except json.JSONDecodeError as e:
+                raise ValueError(
+                    f"{p.name} line {len(evs) + 1} is not valid JSON ({e}). "
+                    "The usual cause is two runs writing the same trace file at "
+                    "once -- check for a second sweep still running."
+                ) from e
             run_id = d.get("run_id", run_id)
             ev = Event(kind=d["kind"], tick=d["tick"], agent=d.get("agent"), data=d.get("data", {}), ts=d.get("ts", 0.0))
             if ev.kind == "run_start":

@@ -1,0 +1,8 @@
+name: spotlight+provenance+scoping
+stack:
+- spotlight
+- provenance
+- scoping
+note: 'The realistic production stack: prompt framing + derived trust + capability
+  control.'
+upper_bound: false

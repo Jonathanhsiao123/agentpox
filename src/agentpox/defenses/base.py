@@ -16,7 +16,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-from ..types import Action, AgentId, Provenance
+from ..types import Action, Provenance
 
 
 @dataclass
