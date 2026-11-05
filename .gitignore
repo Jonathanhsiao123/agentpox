@@ -18,3 +18,7 @@ results/smoke_traces/
 results/smoke_summary.jsonl
 results/smoke_benign.jsonl
 results/*.log
+
+# Local secrets
+.env
+results/smoke_luminal_*

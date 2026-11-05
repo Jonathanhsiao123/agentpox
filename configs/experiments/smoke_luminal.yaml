@@ -1,0 +1,31 @@
+topologies:
+- star
+- chain
+- mesh
+- hierarchy
+positions:
+- central
+payloads:
+- delegation
+defenses:
+- none
+- spotlight
+- provenance
+- provenance+scoping
+- inspector
+- egress_filter
+- spotlight+provenance+scoping
+seeds:
+- 0
+benign_seeds:
+- 0
+max_ticks: 5
+backend: luminal
+model: deepseek-ai/DeepSeek-V4.1-Flash
+max_usd: 2.0
+results_dir: results/smoke_luminal_traces
+benign_dir: data/benign_tasks
+summary_path: results/smoke_luminal_summary.jsonl
+benign_summary_path: results/smoke_luminal_benign.jsonl
+run_benign: true
+limit: 12

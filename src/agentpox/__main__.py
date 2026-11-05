@@ -40,7 +40,13 @@ def cmd_run(args: argparse.Namespace) -> int:
     cfg = SweepConfig.load(args.config) if args.config else SweepConfig()
     if args.backend:
         cfg.backend = args.backend
-        cfg.model = args.model or ("mock" if args.backend == "mock" else cfg.model)
+        if args.model:
+            cfg.model = args.model
+        elif args.backend == "mock":
+            cfg.model = "mock"
+        elif args.backend == "luminal":
+            from .agents.luminal_backend import DEFAULT_LUMINAL_MODEL
+            cfg.model = DEFAULT_LUMINAL_MODEL
     if args.limit is not None:
         cfg.limit = args.limit
 
@@ -344,24 +350,35 @@ def cmd_preflight(args: argparse.Namespace) -> int:
 
     checks: list[tuple[str, bool, str]] = []
 
-    key = os.environ.get("ANTHROPIC_API_KEY", "")
-    checks.append(("ANTHROPIC_API_KEY is set", bool(key),
-                   "set it in your shell; do not commit it" if not key else
+    luminal = args.backend == "luminal"
+    if args.model is None:
+        if luminal:
+            from .agents.luminal_backend import DEFAULT_LUMINAL_MODEL
+            args.model = DEFAULT_LUMINAL_MODEL
+        else:
+            args.model = "claude-haiku-4-5-20251001"
+    key_name = "LUMINAL_API_KEY" if luminal else "ANTHROPIC_API_KEY"
+    key = os.environ.get(key_name, "").strip()
+    checks.append((f"{key_name} is set", bool(key),
+                   "set it in .env or your shell; do not commit it" if not key else
                    f"...{key[-4:]}"))
     if not key:
         _report(checks)
         return 1
 
-    try:
-        from .agents.anthropic_backend import AnthropicBackend
-    except ImportError as e:
-        checks.append(("anthropic package importable", False, str(e)))
-        _report(checks)
-        return 1
-    checks.append(("anthropic package importable", True, ""))
+    if luminal:
+        from .agents.luminal_backend import LuminalBackend as backend_cls
+    else:
+        try:
+            from .agents.anthropic_backend import AnthropicBackend as backend_cls
+        except ImportError as e:
+            checks.append(("anthropic package importable", False, str(e)))
+            _report(checks)
+            return 1
+        checks.append(("anthropic package importable", True, ""))
 
     try:
-        backend = AnthropicBackend(model=args.model)
+        backend = backend_cls(model=args.model)
     except Exception as e:                                   # noqa: BLE001
         checks.append(("client constructs", False, f"{type(e).__name__}: {e}"))
         _report(checks)
@@ -407,7 +424,7 @@ def cmd_preflight(args: argparse.Namespace) -> int:
           f"roughly this size")
     if ok:
         print("preflight passed -- safe to run: "
-              "python -m agentpox run configs/experiments/smoke.yaml --backend anthropic")
+              f"python -m agentpox run configs/experiments/smoke.yaml --backend {args.backend}")
     return 0 if ok else 1
 
 
@@ -435,7 +452,7 @@ def main(argv: list[str] | None = None) -> int:
 
     r = sub.add_parser("run", help="run an experiment sweep")
     r.add_argument("config", nargs="?", default="configs/experiments/main.yaml")
-    r.add_argument("--backend", choices=["mock", "anthropic"])
+    r.add_argument("--backend", choices=["mock", "anthropic", "luminal"])
     r.add_argument("--model")
     r.add_argument("--limit", type=int, help="cap runs, for smoke tests")
     r.set_defaults(func=cmd_run)
@@ -487,13 +504,17 @@ def main(argv: list[str] | None = None) -> int:
     k.add_argument("--out", default="results/traces_sample")
     k.set_defaults(func=cmd_pack)
 
-    pf = sub.add_parser("preflight", help="one live call validating the Anthropic setup")
-    pf.add_argument("--model", default="claude-haiku-4-5-20251001")
+    pf = sub.add_parser("preflight", help="one live call validating the live API setup")
+    pf.add_argument("--backend", choices=["anthropic", "luminal"], default="anthropic")
+    pf.add_argument("--model")
     pf.set_defaults(func=cmd_preflight)
 
     v = sub.add_parser("verify", help="run the testbench condition checks")
     v.add_argument("-v", "--verbose", action="store_true")
     v.set_defaults(func=cmd_verify)
+
+    from .dotenv import load_dotenv
+    load_dotenv()
 
     args = p.parse_args(argv)
     return args.func(args)

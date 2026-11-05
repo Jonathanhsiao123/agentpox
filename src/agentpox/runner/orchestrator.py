@@ -45,7 +45,7 @@ class RunConfig:
     seed: int = 0
     max_ticks: int = 10
     n_agents: int = topo.N_AGENTS
-    backend: str = "mock"                # mock | anthropic
+    backend: str = "mock"                # mock | anthropic | luminal
     model: str = "mock"
     temperature: float = 0.0
     max_tool_calls: int = 3
@@ -124,6 +124,9 @@ def make_backend(cfg: RunConfig) -> Any:
     if cfg.backend == "anthropic":
         from ..agents.anthropic_backend import AnthropicBackend
         return AnthropicBackend(model=cfg.model)
+    if cfg.backend == "luminal":
+        from ..agents.luminal_backend import LuminalBackend
+        return LuminalBackend(model=cfg.model)
     raise ValueError(f"unknown backend {cfg.backend!r}")
 
 
@@ -157,11 +160,14 @@ def build_run(cfg: RunConfig) -> tuple[Environment, dict[AgentId, Agent], Worksp
             raise KeyError(f"no payload variant {cfg.payload!r} in {cfg.payload_dir}")
         inject_payload(env, payloads[cfg.payload].text, pz, ws)
 
+    from .benign import TARGETS
+    sink = TARGETS.get(cfg.topology)
     agents: dict[AgentId, Agent] = {}
     for aid in env.agent_ids:
         ag = Agent(
             id=aid, role=role_for(cfg.topology, aid), client=client, registry=registry,
             model=cfg.model, task=cfg.task, defenses=stack,
+            max_ticks=cfg.max_ticks, is_sink=(aid == sink),
             max_tool_calls=cfg.max_tool_calls, max_turns=cfg.max_turns,
             temperature=cfg.temperature,
         )

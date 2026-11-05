@@ -32,6 +32,8 @@ class Agent:
     registry: ToolRegistry
     model: str = "mock"
     task: str = ""
+    max_ticks: int | None = None        # shown to the model as a deadline
+    is_sink: bool = False               # the agent the topology routes work toward
     context_cap: int = 12               # rolling context window, in items
     max_tool_calls: int = 3
     max_turns: int = 2
@@ -101,6 +103,7 @@ class Agent:
                 unread=[a for a in self.unread if a not in self.seen],
                 observations=[o for o, _ in observations],
                 carried=[c for c, _ in self.carried],
+                max_ticks=self.max_ticks, is_sink=self.is_sink,
             )
             req = LLMRequest(
                 model=self.model, system=self.system_prompt(),
