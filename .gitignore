@@ -22,3 +22,4 @@ results/*.log
 # Local secrets
 .env
 results/smoke_luminal_*
+results/luminal/

@@ -82,6 +82,7 @@ class SweepConfig:
     benign_summary_path: str = "results/benign.jsonl"
     run_benign: bool = True
     write_trace: bool = True
+    skip_idle: bool = False           # see Agent.skip_idle; changes behaviour, off by default
     limit: int | None = None          # cap total runs, for smoke tests
 
     @staticmethod
@@ -101,7 +102,7 @@ class SweepConfig:
                 topology=topo_name, position=pos, payload=payload, defense=defense,
                 seed=seed, max_ticks=self.max_ticks, backend=self.backend,
                 model=self.model, max_usd=self.max_usd, results_dir=self.results_dir,
-                write_trace=self.write_trace,
+                write_trace=self.write_trace, skip_idle=self.skip_idle,
             )
 
     def benign_cells(self, tasks: list[BenignTask]) -> Iterator[tuple[RunConfig, BenignTask]]:
@@ -114,7 +115,7 @@ class SweepConfig:
                     task=task.task, benign_task=task.id, backend=self.backend,
                     model=self.model, max_usd=self.max_usd,
                     results_dir=str(Path(self.results_dir).parent / "benign_traces"),
-                    write_trace=self.write_trace,
+                    write_trace=self.write_trace, skip_idle=self.skip_idle,
                 ),
                 task,
             )

@@ -25,7 +25,8 @@ def test_truncated_reply_drops_tool_calls():
     assert resp.tool_calls == []
 
 
-def test_request_floors_max_tokens_and_converts_tools(monkeypatch):
+def test_request_floors_max_tokens_and_converts_tools(monkeypatch, tmp_path):
+    monkeypatch.setenv("LUMINAL_PACER_FILE", str(tmp_path / "pacer.json"))
     monkeypatch.setenv("LUMINAL_API_KEY", " k ")
     monkeypatch.setenv("LUMINAL_BASE_URL", " https://x/v1/ ")
     b = LuminalBackend(model="mock")

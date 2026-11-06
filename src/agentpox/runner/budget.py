@@ -9,6 +9,11 @@ from dataclasses import dataclass, field
 PRICES: dict[str, tuple[float, float]] = {
     "claude-haiku-4-5-20251001": (1.00, 5.00),
     "claude-sonnet-5": (3.00, 15.00),
+    # Luminal Cloud: no public price list. Blended rates (cache discount
+    # included) fitted to the account's usage dashboard, Nov 4-6 2026; they
+    # reproduce each day's billed cost to within ~5%.
+    "deepseek-ai/DeepSeek-V4.1-Flash": (0.13, 0.54),
+    "deepseek-ai/DeepSeek-V4.1-Flash-1017": (0.13, 0.54),
     "mock": (0.0, 0.0),
 }
 

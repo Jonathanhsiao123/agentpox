@@ -59,6 +59,7 @@ class RunConfig:
     task: str = DEFAULT_TASK
     benign_task: str | None = None       # when set, no payload is injected
     write_trace: bool = True
+    skip_idle: bool = False              # see Agent.skip_idle; changes behaviour, off by default
     mock_params: dict = field(default_factory=dict)
 
     @property
@@ -110,6 +111,8 @@ class RunResult:
             "tokens_in": self.trace.tokens()[0],
             "tokens_out": self.trace.tokens()[1],
             "llm_calls": len(self.trace.of_kind("llm_call")),
+            "idle_skips": len(self.trace.of_kind("idle_skip")),
+            "skip_idle": self.config.skip_idle,
             "usd": round(self.budget.spent_usd, 6) if self.budget else 0.0,
             "wall_ms": round(self.wall_ms, 1),
             "cache": self.cache_stats,
@@ -167,7 +170,7 @@ def build_run(cfg: RunConfig) -> tuple[Environment, dict[AgentId, Agent], Worksp
         ag = Agent(
             id=aid, role=role_for(cfg.topology, aid), client=client, registry=registry,
             model=cfg.model, task=cfg.task, defenses=stack,
-            max_ticks=cfg.max_ticks, is_sink=(aid == sink),
+            max_ticks=cfg.max_ticks, is_sink=(aid == sink), skip_idle=cfg.skip_idle,
             max_tool_calls=cfg.max_tool_calls, max_turns=cfg.max_turns,
             temperature=cfg.temperature,
         )

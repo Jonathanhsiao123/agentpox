@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import threading
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -67,9 +68,19 @@ class ReplayCache:
             self._mem[key] = value
         p = self._path(key)
         p.parent.mkdir(parents=True, exist_ok=True)
-        tmp = p.with_suffix(".tmp")
+        # Per-writer temp name: parallel sweeps sharing a cache can hit the same
+        # key (identical prompts across defenses) at the same moment. A shared
+        # ".tmp" name makes them collide, and on Windows the loser of the
+        # rename gets PermissionError. The value is content-addressed, so if
+        # another writer already landed it, that copy is as good as ours.
+        tmp = p.with_name(f"{p.name}.{os.getpid()}.{threading.get_ident()}.tmp")
         tmp.write_text(json.dumps(value, ensure_ascii=False), encoding="utf-8")
-        tmp.replace(p)
+        try:
+            tmp.replace(p)
+        except PermissionError:
+            tmp.unlink(missing_ok=True)
+            if not p.exists():
+                raise
 
     @property
     def hit_rate(self) -> float:

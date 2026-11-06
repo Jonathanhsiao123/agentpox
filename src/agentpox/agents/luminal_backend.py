@@ -12,13 +12,16 @@ from __future__ import annotations
 
 import json
 import os
+import random
 import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 from .llm import LLMRequest, LLMResponse, ToolCall, parse_tool_calls
+from .pacer import SharedPacer
 
 DEFAULT_LUMINAL_MODEL = "deepseek-ai/DeepSeek-V4.1-Flash"
 RETRY_STATUS = (429, 500, 502, 503, 504, 529)
@@ -41,9 +44,18 @@ class LuminalBackend:
     model: str = DEFAULT_LUMINAL_MODEL
     api_key: str | None = None
     base_url: str | None = None
-    max_retries: int = 5
-    base_delay: float = 1.0
+    # Network errors and 5xx: exponential backoff, ~25 min of tolerance so a
+    # brief outage does not kill a multi-hour sweep. 429s are handled by the
+    # shared pacer (see pacer.py) and have their own, larger budget.
+    max_retries: int = 15
+    max_throttles: int = 60
+    base_delay: float = 2.0
+    max_delay: float = 120.0
     timeout: float = 120.0
+    # Shared cross-process pacer. LUMINAL_RPM sets the starting rate,
+    # LUMINAL_MAX_RPM the ceiling (raise it if Luminal raises the key's limit),
+    # LUMINAL_PACER=0 disables pacing.
+    pacer: SharedPacer | None = None
     # Luminal truncates silently: when a reply hits max_tokens the server still
     # returns the tool call, minus every argument that had not finished (e.g.
     # write_artifact with a title and no content). DeepSeek writes long reports,
@@ -60,6 +72,12 @@ class LuminalBackend:
             raise RuntimeError("LUMINAL_BASE_URL is not set (put it in .env)")
         if self.model in ("", "mock") or self.model.startswith("claude"):
             self.model = DEFAULT_LUMINAL_MODEL
+        if self.pacer is None and _env("LUMINAL_PACER") not in ("0", "false", "off"):
+            self.pacer = SharedPacer(
+                Path(_env("LUMINAL_PACER_FILE") or ".cache/luminal_pacer.json"),
+                rpm=float(_env("LUMINAL_RPM") or 60),
+                max_rpm=float(_env("LUMINAL_MAX_RPM") or 600),
+            )
 
     @property
     def fingerprint(self) -> str:
@@ -85,7 +103,10 @@ class LuminalBackend:
         body = self._payload(req)
         data = json.dumps(body).encode("utf-8")
         last: Exception | None = None
-        for attempt in range(self.max_retries):
+        errors = throttles = 0
+        while errors < self.max_retries and throttles < self.max_throttles:
+            if self.pacer is not None:
+                self.pacer.acquire()
             http = urllib.request.Request(
                 f"{self.base_url}/chat/completions", data=data, method="POST",
                 headers={"Authorization": f"Bearer {self.api_key}",
@@ -93,17 +114,44 @@ class LuminalBackend:
             try:
                 with urllib.request.urlopen(http, timeout=self.timeout) as r:   # pragma: no cover - network
                     resp, cut = self._to_response(json.loads(r.read().decode("utf-8")), body["model"])
-                    self.truncated += cut
-                    return resp
+                self.truncated += cut
+                if self.pacer is not None:
+                    self.pacer.on_success()
+                return resp
             except urllib.error.HTTPError as e:                                   # pragma: no cover - network
                 detail = e.read().decode("utf-8", "replace")[:300]
                 last = RuntimeError(f"HTTP {e.code}: {detail}")
                 if e.code not in RETRY_STATUS:
                     raise last from e
-            except (urllib.error.URLError, TimeoutError) as e:                   # pragma: no cover - network
+                retry_after = e.headers.get("Retry-After") if e.headers else None
+                if e.code == 429 and self.pacer is not None:
+                    throttles += 1
+                    try:
+                        ra = float(retry_after) if retry_after is not None else None
+                    except ValueError:
+                        ra = None
+                    self.pacer.on_throttle(ra)     # slows every process sharing the key
+                    continue
+                errors += 1
+            except (urllib.error.URLError, TimeoutError, ConnectionError) as e:  # pragma: no cover - network
                 last = e
-            time.sleep(self.base_delay * (2 ** attempt))
-        raise RuntimeError(f"luminal request failed after {self.max_retries} attempts") from last
+                retry_after = None
+                errors += 1
+            time.sleep(self._backoff(errors - 1, retry_after))
+        raise RuntimeError(f"luminal request failed after {errors} errors and "
+                           f"{throttles} rate-limit responses") from last
+
+    def _backoff(self, attempt: int, retry_after: str | None = None) -> float:
+        """Exponential backoff with jitter, so parallel sweeps throttled in the
+        same second do not all retry in the same second. A server-supplied
+        Retry-After wins when present."""
+        try:
+            if retry_after is not None:
+                return min(self.max_delay, max(0.0, float(retry_after))) + random.uniform(0, 1)
+        except ValueError:
+            pass
+        d = min(self.max_delay, self.base_delay * (2 ** attempt))
+        return d * random.uniform(0.5, 1.0)
 
     @staticmethod
     def _to_response(resp: dict, model: str) -> tuple[LLMResponse, bool]:

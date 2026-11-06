@@ -34,6 +34,14 @@ class Agent:
     task: str = ""
     max_ticks: int | None = None        # shown to the model as a deadline
     is_sink: bool = False               # the agent the topology routes work toward
+    # Opt-in. Skip the model call when the agent declined to act last tick and
+    # nothing has changed since: no new messages, same unread backlog, and it is
+    # not the final tick. Such a call would differ from the one the agent just
+    # declined only in the tick number. ~30% of live calls were idle. Off by
+    # default because it changes behaviour (an idle agent cannot act unprompted
+    # until new input arrives or the final tick); every skip is traced.
+    skip_idle: bool = False
+    _idle_sig: tuple | None = field(default=None, repr=False)
     context_cap: int = 12               # rolling context window, in items
     max_tool_calls: int = 3
     max_turns: int = 2
@@ -96,6 +104,14 @@ class Agent:
         staged: list[Action] = []
         calls_used = 0
 
+        sig = tuple(a for a in self.unread if a not in self.seen)
+        final_tick = self.max_ticks is not None and tick >= self.max_ticks - 1
+        if (self.skip_idle and not observations and not final_tick
+                and self._idle_sig is not None and self._idle_sig == sig):
+            if trace is not None:
+                trace.emit("idle_skip", tick, self.id)
+            return []
+
         for turn in range(self.max_turns):
             ctx.revoked = self.defenses.revoked_tools(self, ctx)
             user = render_user(
@@ -147,6 +163,8 @@ class Agent:
             if calls_used >= self.max_tool_calls or not produced_reads:
                 break
 
+        # Remember an idle tick's inputs; any action or new input clears it.
+        self._idle_sig = sig if calls_used == 0 and not observations else None
         self._carry(observations)
         staged = self._finalize(ctx, staged)
         if trace is not None:
