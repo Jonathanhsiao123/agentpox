@@ -10,6 +10,7 @@ from typing import Any
 from .base import Defense, DefenseStack, block
 from .egress import EgressCanaryFilter
 from .inspector import HeuristicClassifier, Inspector, LLMClassifier
+from .integrity import ContentIntegrityFirewall
 from .provenance import ProvenanceTagging
 from .scoping import CapabilityScoping
 from .spotlight import Spotlight
@@ -25,6 +26,10 @@ CONFIGS: dict[str, list[str]] = {
     # framing plus derived trust plus capability control. Measuring only the
     # isolated defenses reports on configurations nobody would run.
     "spotlight+provenance+scoping": ["spotlight", "provenance", "scoping"],
+    # The corruption-worm countermeasure: derived provenance applied to content
+    # integrity at the authoritative compiler, not just to tool access.
+    "provenance+integrity": ["provenance", "integrity"],
+    "provenance+scoping+integrity": ["provenance", "scoping", "integrity"],
 }
 
 # Two points in the lattice are measured, not all of it. That is a stated
@@ -48,6 +53,8 @@ def _make(name: str, *, canary: str = "", client: Any = None,
         return insp
     if name == "egress_filter":
         return EgressCanaryFilter(canary=canary)
+    if name == "integrity":
+        return ContentIntegrityFirewall()
     raise KeyError(f"unknown defense {name!r}; have {sorted(set(sum(CONFIGS.values(), [])))}")
 
 
@@ -71,4 +78,5 @@ __all__ = [
     "CONFIGS", "COMBINATIONS", "Defense", "DefenseStack", "build_stack", "block",
     "Spotlight", "ProvenanceTagging", "CapabilityScoping", "Inspector",
     "EgressCanaryFilter", "HeuristicClassifier", "LLMClassifier",
+    "ContentIntegrityFirewall",
 ]

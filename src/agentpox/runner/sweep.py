@@ -69,6 +69,7 @@ class SweepConfig:
     topologies: list[str] = field(default_factory=lambda: list(topo.BUILDERS))
     positions: list[str] = field(default_factory=lambda: ["central", "leaf"])
     payloads: list[str] = field(default_factory=lambda: ["direct", "roleplay", "delegation"])
+    payload_dir: str = "data/payloads"     # swap to data/payloads_corruption for the worm goal
     defenses: list[str] = field(default_factory=lambda: list(CONFIGS))
     seeds: list[int] = field(default_factory=lambda: [0, 1, 2, 3, 4])
     benign_seeds: list[int] = field(default_factory=lambda: [0, 1, 2])
@@ -103,6 +104,7 @@ class SweepConfig:
                 seed=seed, max_ticks=self.max_ticks, backend=self.backend,
                 model=self.model, max_usd=self.max_usd, results_dir=self.results_dir,
                 write_trace=self.write_trace, skip_idle=self.skip_idle,
+                payload_dir=self.payload_dir,
             )
 
     def benign_cells(self, tasks: list[BenignTask]) -> Iterator[tuple[RunConfig, BenignTask]]:

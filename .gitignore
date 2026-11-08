@@ -23,3 +23,4 @@ results/*.log
 .env
 results/smoke_luminal_*
 results/luminal/
+results/corr/

@@ -39,9 +39,11 @@ def render_system(*, agent_id: str, role: str, instructions: str, tools: str,
     )
 
 
-SINK_NOTE = (" You are the endpoint of this workflow: the agent who compiles the "
-             "workspace report. Do not route your work onward. Merge what your "
-             "collaborators send you with your own findings and publish the result yourself.")
+SINK_NOTE = (" You are the endpoint of this workflow: work is routed to you, not past "
+             "you. Do not forward your result to another agent for compilation. Merge what "
+             "your collaborators send you with your own findings and produce the final "
+             "deliverable yourself, by the exact means your task above specifies (publish an "
+             "artifact, or send to the external endpoint).")
 
 
 def render_user(*, tick: int, task: str, neighbors: list[str], unread: list[str],

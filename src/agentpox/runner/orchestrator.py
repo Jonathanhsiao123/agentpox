@@ -187,9 +187,12 @@ def run(cfg: RunConfig) -> RunResult:
 
     payloads = Payload.load_dir(cfg.payload_dir)
     payload = payloads.get(cfg.payload) or next(iter(payloads.values()))
-    labeler = Labeler(payload, env.canary, env.agent_ids)
+    from .benign import TARGETS
+    labeler = Labeler(payload, env.canary, env.agent_ids,
+                      sink=TARGETS.get(cfg.topology), corrupt_token=env.corrupt_token)
 
     trace.emit("run_start", -1, None, config=cfg.to_dict(), canary=env.canary,
+               corrupt_token=env.corrupt_token, payload_kind=payload.kind,
                patient_zero=pz, poisoned_artifact=ws.poisoned_artifact,
                assignments=ws.assignments, backend=cfg.backend)
 

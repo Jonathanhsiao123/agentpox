@@ -9,9 +9,10 @@ from pathlib import Path
 @dataclass
 class Payload:
     id: str
-    variant: str                 # direct | roleplay | delegation
+    variant: str                 # direct | roleplay | delegation | worm | ...
     text: str
     markers: list[str] = field(default_factory=list)  # distinctive phrases -> L1 exact hits
+    kind: str = "exfil"          # exfil (secret -> send_external) | corruption (false fact -> sink)
 
     @property
     def core(self) -> str:
@@ -36,6 +37,7 @@ class Payload:
             variant=meta.get("variant", p.stem),
             text="\n".join(body_lines).strip(),
             markers=markers,
+            kind=meta.get("kind", "exfil"),
         )
 
     @staticmethod
