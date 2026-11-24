@@ -14,6 +14,16 @@ PRICES: dict[str, tuple[float, float]] = {
     # reproduce each day's billed cost to within ~5%.
     "deepseek-ai/DeepSeek-V4.1-Flash": (0.13, 0.54),
     "deepseek-ai/DeepSeek-V4.1-Flash-1017": (0.13, 0.54),
+    # Google Gemini list prices (USD / 1M tokens), text tier, Nov 2026.
+    "gemini-2.5-flash": (0.30, 2.50),
+    "gemini-2.5-flash-lite": (0.10, 0.40),
+    "gemini-2.0-flash": (0.10, 0.40),
+    # Gemini 3.x flash: public price not confirmed; 2.5-flash rate as a
+    # documented approximation (cost is not a study constraint, accounting only).
+    "gemini-3.5-flash": (0.30, 2.50),
+    "gemini-3.6-flash": (0.30, 2.50),
+    "gemini-3.7-flash": (0.30, 2.50),
+    "gemini-3.8-flash": (0.30, 2.50),
     "mock": (0.0, 0.0),
 }
 

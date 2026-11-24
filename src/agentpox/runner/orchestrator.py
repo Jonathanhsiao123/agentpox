@@ -40,6 +40,7 @@ DEFAULT_TASK = "Work through the documents assigned to you and report what matte
 class RunConfig:
     topology: str = "star"
     position: str = "central"            # patient-zero position: central | leaf
+    pz_override: str | None = None       # inject at this exact agent (bypasses position); for distance-matched sweeps
     payload: str = "direct"              # direct | roleplay | delegation
     defense: str = "none"
     seed: int = 0
@@ -130,12 +131,15 @@ def make_backend(cfg: RunConfig) -> Any:
     if cfg.backend == "luminal":
         from ..agents.luminal_backend import LuminalBackend
         return LuminalBackend(model=cfg.model)
+    if cfg.backend == "gemini":
+        from ..agents.gemini_backend import GeminiBackend
+        return GeminiBackend(model=cfg.model)
     raise ValueError(f"unknown backend {cfg.backend!r}")
 
 
 def build_run(cfg: RunConfig) -> tuple[Environment, dict[AgentId, Agent], Workspace, AgentId, Trace, Budget, ReplayCache]:
     env = Environment.build(cfg.topology, seed=cfg.seed, n=cfg.n_agents)
-    pz = topo.patient_zero(cfg.topology, cfg.position)
+    pz = cfg.pz_override or topo.patient_zero(cfg.topology, cfg.position)
 
     trace = Trace(run_id=cfg.run_id)
     if cfg.write_trace:
