@@ -24,6 +24,17 @@ PRICES: dict[str, tuple[float, float]] = {
     "gemini-3.6-flash": (0.30, 2.50),
     "gemini-3.7-flash": (0.30, 2.50),
     "gemini-3.8-flash": (0.30, 2.50),
+    # Gemma open-weight models served on the same Gemini API. Free tier bills
+    # $0; these are nominal paid-tier rates for accounting only. Both the bare
+    # and "models/"-prefixed ids are listed since the API may echo either.
+    "gemma-4-26b-a4b-it": (0.05, 0.10),
+    "gemma-4-31b-it": (0.08, 0.16),
+    "models/gemma-4-26b-a4b-it": (0.05, 0.10),
+    "models/gemma-4-31b-it": (0.08, 0.16),
+    # Groq-served open models (free tier bills $0; nominal rates for accounting).
+    "qwen/qwen3.8-27b": (0.20, 0.60),
+    "openai/gpt-oss-120b": (0.15, 0.60),
+    "openai/gpt-oss-20b": (0.05, 0.20),
     "mock": (0.0, 0.0),
 }
 

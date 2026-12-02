@@ -134,6 +134,9 @@ def make_backend(cfg: RunConfig) -> Any:
     if cfg.backend == "gemini":
         from ..agents.gemini_backend import GeminiBackend
         return GeminiBackend(model=cfg.model)
+    if cfg.backend == "openai":
+        from ..agents.openai_compat_backend import OpenAICompatBackend
+        return OpenAICompatBackend(model=cfg.model)
     raise ValueError(f"unknown backend {cfg.backend!r}")
 
 

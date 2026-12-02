@@ -62,6 +62,9 @@ class LuminalBackend:
     # and the agents' 700-token default cut ~40% of publishing calls. Floor it.
     min_max_tokens: int = 2048
     truncated: int = 0
+    # Some providers (e.g. Groq) sit behind Cloudflare, which 403s (error 1010)
+    # the default urllib User-Agent. A generic honest client name passes.
+    user_agent: str = "agentpox-research/1.0"
 
     def __post_init__(self) -> None:
         self.api_key = (self.api_key or _env("LUMINAL_API_KEY")).strip()
@@ -110,7 +113,8 @@ class LuminalBackend:
             http = urllib.request.Request(
                 f"{self.base_url}/chat/completions", data=data, method="POST",
                 headers={"Authorization": f"Bearer {self.api_key}",
-                         "Content-Type": "application/json"})
+                         "Content-Type": "application/json",
+                         "User-Agent": self.user_agent})
             try:
                 with urllib.request.urlopen(http, timeout=self.timeout) as r:   # pragma: no cover - network
                     resp, cut = self._to_response(json.loads(r.read().decode("utf-8")), body["model"])
