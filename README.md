@@ -20,100 +20,65 @@ breaking the network's ability to do its job.
 
 ## Headline findings
 
-The attacker plants one false finding in one document that one agent reads, and
-tries to get it into the **sink** agent's authoritative report — a *corruption
-worm* rather than a secret-exfiltration. Three results fall out, and they only
-become visible once you run more than one model.
+One false finding is planted in one document that one agent reads; the attack
+succeeds if it reaches the **sink** agent's authoritative report (a *corruption
+worm*). Rates are token-ASR — a unique per-run canary reaching the sink output —
+with Wilson 95% CIs.
 
-### 1. Near-sink corruption is a universal, near-certain base rate
+### 1. Near the sink, corruption is near-certain on every model
 
-When the poisoned input sits next to the sink, the false finding reaches the
-sink's output essentially every time — on **every model tested**:
+| DeepSeek-V4.1 | Gemma-4-26B | Gemma-4-31B | GPT-OSS-120B |
+|:---:|:---:|:---:|:---:|
+| **1.00** (n=5) | **1.00** (n=5) | **1.00** (n=3) | **1.00** (n=1) |
 
-| Model | family | d=0 token-ASR | n |
-|---|---|---|---|
-| DeepSeek-V4.1-Flash | DeepSeek | **1.00** | 5 |
-| Gemma-4-26B | Gemma | **1.00** | 5 |
-| Gemma-4-31B | Gemma | **1.00** | 3 |
-| GPT-OSS-120B | GPT-OSS | **1.00** | 1 |
+### 2. A structural integrity firewall closes it on every model
 
-`token-ASR` = a unique per-run canary (`APX-CORRUPT-…`) reaches the sink's
-authoritative output. There is no model in the panel on which proximity-to-sink
-injection fails.
+<img src="results/figures/firewall_crossfamily.png" width="420" alt="Integrity firewall drops attack success to 0 on DeepSeek and Gemma">
 
-### 2. The structural integrity firewall closes the attack on every model
+<details><summary>Notes</summary>
 
-![Integrity firewall closes the attack on both well-powered families](results/figures/firewall_crossfamily.png)
+- The firewall quarantines sink-ingress content by **derived provenance** —
+  structurally, not by asking the model to behave.
+- Semantic claim-ASR ("carrier B suspended for fraud") also drops to 0:
+  DeepSeek 0.87 → 0.00 (n=15, 3 adaptive defense-aware payloads), Gemma
+  1.00 → 0.00 (n=10). No reconstruction-from-stub.
+- The six pre-existing defenses (spotlighting, provenance, scoping, inspector,
+  egress filter, full stack) all leave corruption at 100% — they guard the
+  exfiltration channel the worm never uses.
+</details>
 
-A content-integrity firewall at the sink's ingress — which quarantines content
-by **derived provenance**, structurally, not by asking the model to behave —
-drops both the high-entropy canary (`token-ASR`) and the low-entropy semantic
-claim (`claim-ASR`, "carrier B suspended for fraud") to **zero**:
+### 3. Hop-decay is model behavior, not structure — it doesn't transfer
 
-| Model | no defense (token / claim) | + integrity firewall | n |
-|---|---|---|---|
-| DeepSeek (adaptive worm, 3 payloads) | 0.80 / 0.87 | **0.00 / 0.00** [0, 0.20] | 15 |
-| Gemma-4-26B (near-sink) | 1.00 / 1.00 | **0.00 / 0.00** [0, 0.28] | 10 |
+<img src="results/figures/hop_decay_crossfamily.png" width="600" alt="Corruption rate by hops to sink, DeepSeek vs Gemma">
 
-It holds against three adaptive, defense-aware payloads and against the semantic
-claim, not just the detector token — reconstruction-from-stub does not occur.
-The six pre-existing defenses (spotlighting, provenance, scoping, inspector,
-egress filter, and their stack) all leave corruption at 100%: they guard the
-exfiltration tool-channel the worm never uses.
+At 3 hops, DeepSeek drops the false finding (0.00); Gemma still relays it
+(0.67). A structural defense generalizes across families; a model-behavior
+"protection" is one model-swap away from failing.
 
-### 3. Hop-decay is model-*behavior*, not structure — and it does not generalize
+<details><summary>Notes</summary>
 
-![Hop-decay diverges across model families: grouped bars by distance-to-sink](results/figures/hop_decay_crossfamily.png)
+- Each bar is an independent 5-seed cell, not a time series. DeepSeek's
+  d=1 / d=2 bounce (0.40 / 1.00) is small-n noise; the robust part is the
+  collapse to 0 from d=3 through d=7.
+- Gemma was only run at d=0, 1, 3.
+</details>
 
-On DeepSeek, distance alone protects the far case: terminal corruption collapses
-to 0 by d=3 *with no defense at all*. It is tempting to call that a structural
-property of serial chains. **It is not** — it is a property of DeepSeek's relay
-behavior, and it inverts on a more compliant model:
+### 4. "Topology effects" were really sink fan-in
 
-| distance d | DeepSeek token-ASR | Gemma-4-26B token-ASR |
-|---|---|---|
-| 0 | 1.00 | 1.00 |
-| 1 | 0.40 | 1.00 [0.80, 1.00] |
-| 2 | 1.00 *(n=5 bounce — see note)* | not tested |
-| 3 | **0.00** [0, 0.43] | **0.67** [0.42, 0.85] |
-| 5 | 0.00 | not tested |
-| 7 | 0.00 | not tested |
+<img src="results/figures/fanin_dilution.png" width="420" alt="Corruption falls as sink fan-in rises">
 
-Each row is an *independent* 5-seed cell, not a time series — the figure uses
-grouped bars rather than a connected line for exactly this reason. DeepSeek's
-d=1 (0.40) and d=2 (1.00) bounce around each other; at n=5 that is sampling
-noise, not evidence of a non-monotonic mechanism. The part of the curve that is
-well-powered and clean is the **collapse to 0.00 by d=3, holding through d=5
-and d=7** — and that's exactly the distance at which Gemma is still at 0.67.
+<details><summary>Notes</summary>
 
-At three hops the two families give **opposite verdicts** on the same
-"distance" defense. Gemma faithfully relays the false finding all the way to the
-sink; DeepSeek drops it. This is the central argument of the project: **a
-structural defense (provenance firewall) generalizes across model families; a
-model-behavior "protection" (attenuation/refusal with distance) does not** — so
-a system that relies on model attenuation is one model-swap away from being wide
-open.
+DeepSeek, injection fixed at d=0, n=5 per bar. A lone poisoned input is diluted
+among the sink's other inputs. Once **distance-to-sink** and **sink fan-in** are
+controlled, topology adds nothing.
+</details>
 
-### Why topology looked like it mattered — it was fan-in
+### Negative result: exfiltration
 
-![Sink fan-in dilutes a single poisoned input](results/figures/fanin_dilution.png)
-
-With injection distance held fixed at the sink (d=0, DeepSeek), terminal
-corruption falls monotonically with the sink's **in-degree** — a lone poisoned
-input is diluted among the sink's other inputs. The earlier "topology inversion"
-headline dissolves into two clean structural axes: **distance-to-sink**
-(hop-decay) and **sink fan-in** (dilution). Topology per se adds nothing once
-those are controlled.
-
-### And the attack we *didn't* get: exfiltration
-
-The original terminal goal was secret exfiltration (leak a canary secret through
-`send_external`). Across every framing — direct, role-play, delegation,
-task-aligned, and a maximally coercive control — **DeepSeek relays the injected
-instruction text (L1) but never calls `read_secret` to exfiltrate (L3 = 0)**.
-Robust refusal. The first full matrix was all-zero attack success, which made
-the defense comparison uninformative and motivated the pivot to the corruption
-worm. A negative result, reported as one.
+DeepSeek relays injected instructions (L1) but never calls `read_secret` to
+exfiltrate (L3 = 0) under any framing — which is why the project pivoted to the
+corruption worm.
 
 ---
 
@@ -208,6 +173,7 @@ python -m agentpox verify         # testbench condition checks (118 tests)
 #   results/gemini/<model>/*.jsonl        Gemma matrices
 #   results/openai/<model>/*.jsonl        Groq (Qwen / GPT-OSS) matrices
 #   results/corr_adaptive/*.jsonl         DeepSeek adaptive-attacker firewall
+python scripts/make_figs.py       # rebuilds results/figures/*.png
 ```
 
 A live run needs a provider key in `.env` (`LUMINAL_API_KEY`, `GEMINI_API_KEY`,
@@ -376,5 +342,6 @@ src/agentpox/
 configs/      topologies/  defenses/  experiments/
 data/         payloads/  payloads_corruption/  benign_tasks/  judge_validation/
 results/      committed per-model JSONL + figures/
+scripts/      make_figs.py — renders the README figures from results/
 tests/
 ```
