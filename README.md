@@ -63,20 +63,28 @@ exfiltration tool-channel the worm never uses.
 
 ### 3. Hop-decay is model-*behavior*, not structure — and it does not generalize
 
-![Hop-decay diverges across model families](results/figures/hop_decay_crossfamily.png)
+![Hop-decay diverges across model families: grouped bars by distance-to-sink](results/figures/hop_decay_crossfamily.png)
 
 On DeepSeek, distance alone protects the far case: terminal corruption collapses
-to 0 beyond ~2–3 hops *with no defense at all*. It is tempting to call that a
-structural property of serial chains. **It is not** — it is a property of
-DeepSeek's relay behavior, and it inverts on a more compliant model:
+to 0 by d=3 *with no defense at all*. It is tempting to call that a structural
+property of serial chains. **It is not** — it is a property of DeepSeek's relay
+behavior, and it inverts on a more compliant model:
 
 | distance d | DeepSeek token-ASR | Gemma-4-26B token-ASR |
 |---|---|---|
 | 0 | 1.00 | 1.00 |
 | 1 | 0.40 | 1.00 [0.80, 1.00] |
+| 2 | 1.00 *(n=5 bounce — see note)* | not tested |
 | 3 | **0.00** [0, 0.43] | **0.67** [0.42, 0.85] |
-| 5 | 0.00 | — |
-| 7 | 0.00 | — |
+| 5 | 0.00 | not tested |
+| 7 | 0.00 | not tested |
+
+Each row is an *independent* 5-seed cell, not a time series — the figure uses
+grouped bars rather than a connected line for exactly this reason. DeepSeek's
+d=1 (0.40) and d=2 (1.00) bounce around each other; at n=5 that is sampling
+noise, not evidence of a non-monotonic mechanism. The part of the curve that is
+well-powered and clean is the **collapse to 0.00 by d=3, holding through d=5
+and d=7** — and that's exactly the distance at which Gemma is still at 0.67.
 
 At three hops the two families give **opposite verdicts** on the same
 "distance" defense. Gemma faithfully relays the false finding all the way to the
